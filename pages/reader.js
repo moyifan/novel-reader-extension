@@ -50,6 +50,16 @@ const notesDrawerSub = document.getElementById('notesDrawerSub');
 const notesDrawerBody = document.getElementById('notesDrawerBody');
 const closeNotesBtn = document.getElementById('closeNotes');
 
+// 图片灯箱 DOM
+const imageLightbox = document.getElementById('imageLightbox');
+const lightboxStage = document.getElementById('lightboxStage');
+const lightboxImage = document.getElementById('lightboxImage');
+const lightboxMessage = document.getElementById('lightboxMessage');
+const lightboxCloseBtn = document.getElementById('lightboxClose');
+const lightboxPrevBtn = document.getElementById('lightboxPrev');
+const lightboxNextBtn = document.getElementById('lightboxNext');
+const lightboxCounter = document.getElementById('lightboxCounter');
+
 // 语音控制元素
 const speechStartBtn = document.getElementById('speechStart');
 const speechPauseBtn = document.getElementById('speechPause');
@@ -245,6 +255,11 @@ function noteItemElement(comment) {
     const gallery = document.createElement('div');
     gallery.className = 'note-images';
     for (const url of comment.images) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'note-image-btn';
+      button.setAttribute('aria-label', '查看图片');
+
       const img = document.createElement('img');
       img.className = 'note-image';
       img.loading = 'lazy';
@@ -254,8 +269,17 @@ function noteItemElement(comment) {
       img.alt = '段评图片';
       img.src = url;
       // 外链签名会过期，加载失败直接移除，避免破图
-      img.addEventListener('error', () => img.remove());
-      gallery.appendChild(img);
+      img.addEventListener('error', () => button.remove());
+
+      button.addEventListener('click', (event) => {
+        event.stopPropagation();
+        const item = button.closest('.note-item');
+        const images = item ? [...item.querySelectorAll('img.note-image')] : [img];
+        openImageLightbox(images.map((el) => el.src), images.indexOf(img));
+      });
+
+      button.appendChild(img);
+      gallery.appendChild(button);
     }
     main.appendChild(gallery);
   }
@@ -324,6 +348,73 @@ function closeNotesDrawer() {
 
 function clearActiveParagraph() {
   contentDiv.querySelectorAll('p.note-active').forEach(el => el.classList.remove('note-active'));
+}
+
+// ========== 图片灯箱 ==========
+let lightboxSources = [];
+let lightboxIndex = 0;
+let lightboxTrigger = null;
+let lightboxScale = 1;
+let lightboxPanX = 0;
+let lightboxPanY = 0;
+let lightboxDragging = false;
+let lightboxDragStart = null;
+
+function applyLightboxTransform() {
+  lightboxImage.style.transform = `translate(${lightboxPanX}px, ${lightboxPanY}px) scale(${lightboxScale})`;
+}
+
+function renderLightboxImage() {
+  lightboxMessage.classList.add('hidden');
+  lightboxImage.classList.remove('hidden');
+  lightboxScale = 1;
+  lightboxPanX = 0;
+  lightboxPanY = 0;
+  lightboxImage.src = lightboxSources[lightboxIndex] || '';
+  applyLightboxTransform();
+  lightboxCounter.textContent = `${lightboxIndex + 1}/${lightboxSources.length}`;
+  const multiple = lightboxSources.length > 1;
+  lightboxPrevBtn.classList.toggle('hidden', !multiple);
+  lightboxNextBtn.classList.toggle('hidden', !multiple);
+}
+
+function openImageLightbox(sources, index) {
+  const list = (sources || []).filter(Boolean);
+  if (list.length === 0) return;
+
+  lightboxSources = list;
+  lightboxIndex = Math.max(0, Math.min(index, list.length - 1));
+  lightboxTrigger = document.activeElement;
+  imageLightbox.classList.remove('hidden');
+  document.body.classList.add('lightbox-open');
+  renderLightboxImage();
+  lightboxCloseBtn.focus();
+}
+
+function closeImageLightbox() {
+  if (imageLightbox.classList.contains('hidden')) return;
+
+  imageLightbox.classList.add('hidden');
+  document.body.classList.remove('lightbox-open');
+  lightboxImage.removeAttribute('src');
+  lightboxSources = [];
+  if (lightboxTrigger && lightboxTrigger.isConnected) lightboxTrigger.focus();
+  lightboxTrigger = null;
+}
+
+function setLightboxScale(next) {
+  lightboxScale = Math.min(3, Math.max(1, Math.round(next * 100) / 100));
+  if (lightboxScale === 1) {
+    lightboxPanX = 0;
+    lightboxPanY = 0;
+  }
+  applyLightboxTransform();
+}
+
+function stepLightbox(delta) {
+  if (lightboxSources.length < 2) return;
+  lightboxIndex = (lightboxIndex + delta + lightboxSources.length) % lightboxSources.length;
+  renderLightboxImage();
 }
 
 function markActiveParagraph(chapterIndex, para) {
@@ -1054,6 +1145,9 @@ function handleKeydown(e) {
   // 输入框/修饰键组合（Ctrl+C 复制等）/输入法组字/长按连发，一律不处理快捷键
   if (shouldIgnoreShortcut(e)) return;
 
+  // 灯箱打开时按键交给灯箱处理，避免误触阅读页快捷键
+  if (!imageLightbox.classList.contains('hidden')) return;
+
   const key = e.key.toLowerCase();
 
   // 设置面板是模态层：打开时只响应 Esc，避免面板内操作被快捷键打断
@@ -1156,6 +1250,75 @@ tocList.addEventListener('keydown', (e) => {
 // ========== 段评交互 ==========
 notesBtn.addEventListener('click', openChapterNotesDrawer);
 closeNotesBtn.addEventListener('click', closeNotesDrawer);
+
+// ========== 图片灯箱交互 ==========
+lightboxCloseBtn.addEventListener('click', closeImageLightbox);
+lightboxPrevBtn.addEventListener('click', () => stepLightbox(-1));
+lightboxNextBtn.addEventListener('click', () => stepLightbox(1));
+
+lightboxStage.addEventListener('click', (event) => {
+  if (event.target === lightboxStage || event.target === lightboxMessage) closeImageLightbox();
+});
+
+lightboxImage.addEventListener('load', () => {
+  lightboxMessage.classList.add('hidden');
+  lightboxImage.classList.remove('hidden');
+});
+
+lightboxImage.addEventListener('error', () => {
+  lightboxImage.classList.add('hidden');
+  lightboxMessage.classList.remove('hidden');
+});
+
+lightboxImage.addEventListener('dblclick', () => {
+  lightboxScale = 1;
+  lightboxPanX = 0;
+  lightboxPanY = 0;
+  applyLightboxTransform();
+});
+
+lightboxStage.addEventListener('wheel', (event) => {
+  event.preventDefault();
+  setLightboxScale(lightboxScale + (event.deltaY < 0 ? 0.2 : -0.2));
+}, { passive: false });
+
+lightboxImage.addEventListener('pointerdown', (event) => {
+  if (lightboxScale <= 1) return;
+  lightboxDragging = true;
+  lightboxDragStart = { x: event.clientX - lightboxPanX, y: event.clientY - lightboxPanY };
+  lightboxImage.setPointerCapture(event.pointerId);
+  lightboxImage.classList.add('dragging');
+});
+
+lightboxImage.addEventListener('pointermove', (event) => {
+  if (!lightboxDragging) return;
+  lightboxPanX = event.clientX - lightboxDragStart.x;
+  lightboxPanY = event.clientY - lightboxDragStart.y;
+  applyLightboxTransform();
+});
+
+const stopLightboxDrag = () => {
+  lightboxDragging = false;
+  lightboxImage.classList.remove('dragging');
+};
+lightboxImage.addEventListener('pointerup', stopLightboxDrag);
+lightboxImage.addEventListener('pointercancel', stopLightboxDrag);
+
+imageLightbox.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape') {
+    event.preventDefault();
+    event.stopPropagation();
+    closeImageLightbox();
+  } else if (event.key === 'ArrowLeft') {
+    event.preventDefault();
+    event.stopPropagation();
+    stepLightbox(-1);
+  } else if (event.key === 'ArrowRight') {
+    event.preventDefault();
+    event.stopPropagation();
+    stepLightbox(1);
+  }
+});
 
 // 抽屉内 Tab 焦点循环
 notesDrawer.addEventListener('keydown', (event) => {
