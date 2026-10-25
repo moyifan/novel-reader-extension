@@ -974,6 +974,18 @@ textarea {
   word-break: break-word;
 }
 
+/* 段评表情图（[奸笑] 等），Twemoji SVG，随字号缩放，与文字基线对齐 */
+.note-text .emote,
+.note-quote .emote {
+  display: inline-block;
+  width: 1.5em;
+  height: 1.5em;
+  margin: 0 0.06em;
+  vertical-align: -0.28em;
+  object-fit: contain;
+  user-select: none;
+}
+
 .note-images {
   display: flex;
   flex-wrap: wrap;

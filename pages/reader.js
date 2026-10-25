@@ -2,6 +2,7 @@
 import { convertChinese, applyReplaceRules } from '../shared/constants.js';
 import { escapeHtml, decodeHtmlEntities, shouldIgnoreShortcut } from '../shared/utils.js';
 import { getBook as fetchBook, getSettings, saveSettings, updateProgress, getBookNotes } from '../shared/storage.js';
+import { renderEmoteText } from '../shared/emotes.js';
 
 let book = null;
 let settings = null;
@@ -247,7 +248,7 @@ function noteItemElement(comment) {
   if (comment.text) {
     const text = document.createElement('div');
     text.className = 'note-text';
-    text.textContent = comment.text;
+    renderEmoteText(text, comment.text);
     main.appendChild(text);
   }
 
@@ -292,7 +293,7 @@ function noteItemElement(comment) {
 function noteQuoteElement(text) {
   const quote = document.createElement('div');
   quote.className = 'note-quote';
-  quote.textContent = text || '';
+  renderEmoteText(quote, text || '');
   return quote;
 }
 
