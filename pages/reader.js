@@ -332,6 +332,9 @@ function openNotesDrawer() {
   document.body.classList.add('notes-open');
   syncDrawerPalette();
 
+  // 抽屉正文每次都是整块重建，滚动位置不应沿用上一条段评的位置
+  notesDrawerBody.scrollTop = 0;
+
   if (wasHidden) closeNotesBtn.focus();
 }
 
